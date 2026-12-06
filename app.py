@@ -309,9 +309,11 @@ def login_required(role=None):
     user = current_user()
     if not user:
         return redirect(url_for("login"))
-    if role and user["role"] != role:
-        flash("Geen toegang tot deze pagina.", "error")
-        return redirect(url_for("login"))
+    if role:
+        allowed = role if isinstance(role, (list, tuple, set)) else [role]
+        if user["role"] not in allowed:
+            flash("Geen toegang tot deze pagina.", "error")
+            return redirect(url_for("admin" if user["role"] in ("admin", "voorman") else "zzper"))
     return None
 
 
@@ -691,9 +693,9 @@ def login():
         session["user_id"] = row["id"]
         session["name"] = row["name"]
         session["role"] = row["role"]
-        return redirect(url_for("admin" if row["role"] == "admin" else "zzper"))
+        return redirect(url_for("admin" if row["role"] in ("admin", "voorman") else "zzper"))
     if current_user():
-        return redirect(url_for("admin" if session.get("role") == "admin" else "zzper"))
+        return redirect(url_for("admin" if session.get("role") in ("admin", "voorman") else "zzper"))
     return render_template("login.html", title="Inloggen")
 
 
@@ -712,7 +714,7 @@ def logout():
 
 @app.route("/admin")
 def admin():
-    guard = login_required("admin")
+    guard = login_required(["admin", "voorman"])
     if guard:
         return guard
     d = request.args.get("date") or date_cls.today().isoformat()
@@ -770,7 +772,7 @@ def admin():
 
 @app.route("/admin/agenda")
 def admin_agenda():
-    guard = login_required("admin")
+    guard = login_required(["admin", "voorman"])
     if guard:
         return guard
     d = request.args.get("date") or date_cls.today().isoformat()
@@ -798,7 +800,7 @@ def admin_agenda():
 
 @app.route("/assign-agenda", methods=["POST"])
 def assign_agenda():
-    guard = login_required("admin")
+    guard = login_required(["admin", "voorman"])
     if guard:
         return guard
     d = request.form.get("date")
@@ -847,7 +849,7 @@ def delete_job(job_id):
 
 @app.route("/admin/zzper/<int:zzper_id>")
 def admin_zzper_day(zzper_id):
-    guard = login_required("admin")
+    guard = login_required(["admin", "voorman"])
     if guard:
         return guard
     d = request.args.get("date") or date_cls.today().isoformat()
@@ -1314,9 +1316,29 @@ def team():
             flash("Deze inlognaam bestaat al. Kies een andere.", "error")
         return redirect(url_for("team"))
     zzpers = db.execute(
-        "SELECT * FROM users WHERE role='zzper' ORDER BY name"
+        "SELECT * FROM users WHERE role IN ('zzper','voorman') ORDER BY name"
     ).fetchall()
     return render_template("team.html", title="Zzpers", zzpers=zzpers)
+
+
+@app.route("/team/<int:user_id>/role", methods=["POST"])
+def team_set_role(user_id):
+    guard = login_required("admin")
+    if guard:
+        return guard
+    role = request.form.get("role")
+    if role not in ("zzper", "voorman"):
+        flash("Ongeldige rol.", "error")
+        return redirect(url_for("team"))
+    db = get_db()
+    row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row or row["role"] == "admin":
+        flash("Kan deze gebruiker niet aanpassen.", "error")
+        return redirect(url_for("team"))
+    db.execute("UPDATE users SET role=? WHERE id=?", (role, user_id))
+    db.commit()
+    flash(f"{row['name']} is nu {role}.")
+    return redirect(url_for("team"))
 
 
 @app.route("/team/<int:user_id>/delete", methods=["POST"])
@@ -1326,7 +1348,7 @@ def team_delete(user_id):
         return guard
     db = get_db()
     row = db.execute(
-        "SELECT * FROM users WHERE id=? AND role='zzper'", (user_id,)
+        "SELECT * FROM users WHERE id=? AND role IN ('zzper','voorman')", (user_id,)
     ).fetchone()
     if not row:
         flash("Zzper niet gevonden.", "error")
