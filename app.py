@@ -747,7 +747,7 @@ def admin():
     for a in agendas:
         a["zzpers"] = by_bus.get(a["name"], [])
     zzpers = db.execute(
-        "SELECT * FROM users WHERE role='zzper' ORDER BY name"
+        "SELECT * FROM users WHERE role IN ('zzper','voorman') ORDER BY name"
     ).fetchall()
     worked = db.execute(
         """
@@ -783,7 +783,7 @@ def admin_agenda():
         (d, name),
     ).fetchall())
     zzpers = db.execute(
-        "SELECT * FROM users WHERE role='zzper' ORDER BY name"
+        "SELECT * FROM users WHERE role IN ('zzper','voorman') ORDER BY name"
     ).fetchall()
     selected = {
         r["zzper_id"]
@@ -854,7 +854,7 @@ def admin_zzper_day(zzper_id):
         return guard
     d = request.args.get("date") or date_cls.today().isoformat()
     db = get_db()
-    person = db.execute("SELECT * FROM users WHERE id=? AND role='zzper'", (zzper_id,)).fetchone()
+    person = db.execute("SELECT * FROM users WHERE id=? AND role IN ('zzper','voorman')", (zzper_id,)).fetchone()
     if not person:
         flash("Zzper niet gevonden.", "error")
         return redirect(url_for("admin", date=d))
@@ -1370,7 +1370,7 @@ def rooster():
     monday = monday_of(start)
     days = week_days(monday)
     db = get_db()
-    zzpers = db.execute("SELECT * FROM users WHERE role='zzper' ORDER BY name").fetchall()
+    zzpers = db.execute("SELECT * FROM users WHERE role IN ('zzper','voorman') ORDER BY name").fetchall()
 
     if request.method == "POST":
         if user["role"] != "admin":
