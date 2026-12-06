@@ -27,8 +27,19 @@
 {% for z in zzpers %}
 <div class="card">
   <h2>{{ z.name }}</h2>
-  <p class="small">Inloggen: <strong>{{ z.username }}</strong> · wachtwoord: {{ z.password }}</p>
-  <form method="post" action="{{ url_for('team_delete', user_id=z.id) }}" onsubmit="return confirm('{{ z.name }} verwijderen?');">
+  <p class="small">Inloggen: <strong>{{ z.username }}</strong> · wachtwoord: {{ z.password }} · rol: <strong>{{ z.role }}</strong></p>
+  {% if z.role == 'zzper' %}
+  <form method="post" action="{{ url_for('team_set_role', user_id=z.id) }}" style="display:inline">
+    <input type="hidden" name="role" value="voorman">
+    <button class="btn secondary" type="submit">Maak voorman</button>
+  </form>
+  {% elif z.role == 'voorman' %}
+  <form method="post" action="{{ url_for('team_set_role', user_id=z.id) }}" style="display:inline">
+    <input type="hidden" name="role" value="zzper">
+    <button class="btn ghost" type="submit">Terug naar zzper</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('team_delete', user_id=z.id) }}" onsubmit="return confirm('{{ z.name }} verwijderen?');" style="display:inline">
     <button class="btn ghost" type="submit">Verwijderen</button>
   </form>
 </div>
