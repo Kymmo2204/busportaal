@@ -1031,7 +1031,7 @@ def assign():
 
 @app.route("/zzper")
 def zzper():
-    guard = login_required("zzper")
+    guard = login_required(["zzper", "voorman"])
     if guard:
         return guard
     d = request.args.get("date") or date_cls.today().isoformat()
@@ -1049,7 +1049,7 @@ def zzper():
 
 @app.route("/report/<int:job_id>", methods=["POST"])
 def report(job_id):
-    guard = login_required("zzper")
+    guard = login_required(["zzper", "voorman"])
     if guard:
         return guard
     d = request.form.get("date")
@@ -1082,7 +1082,7 @@ def report(job_id):
 @app.route("/job/<int:job_id>/bijverkoop", methods=["POST"])
 def add_bijverkoop(job_id):
     user = current_user()
-    if not user or user["role"] != "zzper":
+    if not user or user["role"] not in ("zzper", "voorman"):
         return redirect(url_for("login"))
     if not job_visible_for_zzper(job_id, user["id"]):
         flash("Deze klus is niet van jou.", "error")
@@ -1258,10 +1258,10 @@ def upload_photo(job_id):
         return redirect(url_for("login"))
     d = request.form.get("date") or date_cls.today().isoformat()
     name = request.form.get("name") or ""
-    if user["role"] == "zzper" and not job_visible_for_zzper(job_id, user["id"]):
+    if user["role"] in ("zzper", "voorman") and not job_visible_for_zzper(job_id, user["id"]):
         flash("Deze klus is niet van jou.", "error")
         return redirect(url_for("zzper", date=d))
-    if user["role"] not in ("admin", "zzper"):
+    if user["role"] not in ("admin", "zzper", "voorman"):
         return redirect(url_for("login"))
     f = request.files.get("photo")
     if not f or not f.filename:
@@ -1441,7 +1441,7 @@ def dakgoot_report(job_id):
     if not job:
         flash("Klus niet gevonden.", "error")
         return redirect(url_for("zzper"))
-    if user["role"] == "zzper" and not job_visible_for_zzper(job_id, user["id"]):
+    if user["role"] in ("zzper", "voorman") and not job_visible_for_zzper(job_id, user["id"]):
         flash("Deze klus is niet van jou.", "error")
         return redirect(url_for("zzper"))
     report = db.execute("SELECT * FROM dakgoot_reports WHERE job_id=?", (job_id,)).fetchone()
